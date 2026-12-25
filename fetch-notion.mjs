@@ -2,7 +2,6 @@ import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
 
-// Carrega variaveis do arquivo .env se ele existir localmente
 if (fs.existsSync(".env")) {
   const envConfig = fs.readFileSync(".env", "utf8");
   envConfig.split("\n").forEach(line => {
@@ -16,13 +15,11 @@ if (fs.existsSync(".env")) {
 const NOTION_TOKEN = process.env.NOTION_TOKEN;
 const PAGE_ID = "70cbd5429ec38371a96d81e62c92929d";
 
-// Cria pasta assets local para armazenar as imagens permanentemente
 const ASSETS_DIR = "./assets";
 if (!fs.existsSync(ASSETS_DIR)) {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
 }
 
-// Função de pausa para evitar Rate Limit
 const delay = (ms) => new Promise(res => setTimeout(res, ms));
 
 async function notionRequest(endpoint, retries = 5) {
@@ -48,7 +45,6 @@ async function notionRequest(endpoint, retries = 5) {
           res.on('end', () => {
             try {
               const parsed = data ? JSON.parse(data) : {};
-              // Se o Notion bloquear por excesso de requisições
               if (res.statusCode === 429) {
                 reject({ status: 429, message: "Rate limit excedido" });
               } else if (res.statusCode >= 400) {
@@ -66,13 +62,12 @@ async function notionRequest(endpoint, retries = 5) {
         req.end();
       });
     } catch (e) {
-      // Tenta novamente se for bloqueio de limite do Notion
       if (e.status === 429 && i < retries) {
         console.log(`[Rate Limit Notion] Aguardando para tentar novamente (${i + 1}/${retries})...`);
-        await delay(1500 * (i + 1)); // Aumenta o tempo de espera a cada tentativa falha
+        await delay(1500 * (i + 1));
         continue;
       }
-      throw e; 
+      throw e;
     }
   }
 }
@@ -80,7 +75,7 @@ async function notionRequest(endpoint, retries = 5) {
 function downloadImage(url, filename) {
   return new Promise((resolve) => {
     const filePath = path.join(ASSETS_DIR, filename);
-    
+
     if (fs.existsSync(filePath)) {
       return resolve(`./assets/${filename}`);
     }
@@ -93,7 +88,7 @@ function downloadImage(url, filename) {
           file.close(() => resolve(`./assets/${filename}`));
         });
       } else {
-        fs.unlink(filePath, () => resolve(url)); 
+        fs.unlink(filePath, () => resolve(url));
       }
     }).on('error', () => {
       fs.unlink(filePath, () => resolve(url));
@@ -112,9 +107,10 @@ function extractIdsFromRichText(richTextArray) {
   return ids;
 }
 
-async function getBlockContent(blockId) {
+async function getBlockContent(blockId, depth = 0) {
   let text = "";
   const subPageIds = [];
+  const outline = [];
 
   try {
     let hasMore = true;
@@ -127,12 +123,24 @@ async function getBlockContent(blockId) {
       for (const block of data.results) {
         if (block.type === "child_page") {
           subPageIds.push(block.id);
+          if (depth === 0 && block.child_page && block.child_page.title) {
+            outline.push({
+              type: "child_page",
+              text: block.child_page.title.trim(),
+              id: block.id
+            });
+          }
           continue;
         }
 
         if (block.type === "link_to_page" && block.link_to_page) {
           const ltp = block.link_to_page;
           if (ltp.type === "page_id" && ltp.page_id) subPageIds.push(ltp.page_id);
+          continue;
+        }
+
+        if (block.type === "divider") {
+          if (depth === 0) outline.push({ type: "divider" });
           continue;
         }
 
@@ -147,14 +155,15 @@ async function getBlockContent(blockId) {
         }
 
         const btype = block.type;
-        
-        // Garante que os textos dentro de Tabelas sejam lidos pelo OCR
+
         if (btype === "table_row" && block.table_row && block.table_row.cells) {
           for (const cell of block.table_row.cells) {
             text += " " + cell.map(t => t.plain_text).join("");
             subPageIds.push(...extractIdsFromRichText(cell));
           }
         }
+
+        let plainTextForOutline = "";
 
         if (block[btype]) {
           if (block[btype].rich_text && Array.isArray(block[btype].rich_text)) {
@@ -165,18 +174,33 @@ async function getBlockContent(blockId) {
               return t.plain_text;
             }).join("");
 
+            plainTextForOutline = block[btype].rich_text.map(t => t.plain_text).join("").trim();
             text += "\n" + blockContent;
             subPageIds.push(...extractIdsFromRichText(block[btype].rich_text));
           }
 
           if (block[btype].title && Array.isArray(block[btype].title)) {
-            text += "\n" + block[btype].title.map(t => t.plain_text).join("");
+            const titleText = block[btype].title.map(t => t.plain_text).join("").trim();
+            plainTextForOutline = plainTextForOutline || titleText;
+            text += "\n" + titleText;
             subPageIds.push(...extractIdsFromRichText(block[btype].title));
           }
         }
 
+        if (depth === 0 && plainTextForOutline) {
+          let outlineType = "text";
+          if (btype === "toggle") outlineType = "toggle";
+          else if (btype.startsWith("heading_")) outlineType = "heading";
+
+          outline.push({
+            type: outlineType,
+            text: plainTextForOutline,
+            id: block.id
+          });
+        }
+
         if (block.has_children) {
-          const inner = await getBlockContent(block.id);
+          const inner = await getBlockContent(block.id, depth + 1);
           text += "\n" + inner.text;
           subPageIds.push(...inner.subPageIds);
         }
@@ -184,15 +208,14 @@ async function getBlockContent(blockId) {
 
       hasMore = data.has_more;
       startCursor = data.next_cursor;
-      
-      // Pequena pausa para evitar esgotar a API ao virar a página
+
       if (hasMore) await delay(200);
     }
   } catch (e) {
     console.error(`[Aviso] Falha ao processar filhos do bloco ${blockId}:`, e.message);
   }
 
-  return { text, subPageIds };
+  return { text, subPageIds, outline };
 }
 
 const visitedPages = new Set();
@@ -218,13 +241,14 @@ async function scanPageRecursively(pageId, parentPath = []) {
     const pathString = currentPath.join(" > ");
     console.log(`Indexando: ${pathString}`);
 
-    const { text, subPageIds } = await getBlockContent(pageId);
+    const { text, subPageIds, outline } = await getBlockContent(pageId, 0);
 
     docs.push({
       id: page.id,
       title: title,
       path: pathString,
       url: page.url || null,
+      outline: outline,
       text: (title + "\n\n" + text).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
     });
 
@@ -240,7 +264,7 @@ async function scanPageRecursively(pageId, parentPath = []) {
 }
 
 async function main() {
-  console.log("Iniciando varredura e download de imagens (Pode demorar alguns minutos)...");
+  console.log("Iniciando varredura e extração de estrutura (Pode demorar alguns minutos)...");
   const docs = await scanPageRecursively(PAGE_ID);
 
   const payload = {
