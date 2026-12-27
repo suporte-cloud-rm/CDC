@@ -290,30 +290,71 @@
     .notion-preview-body::-webkit-scrollbar { width: 8px; }
     .notion-preview-body::-webkit-scrollbar-track { background: transparent; }
     .notion-preview-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 4px; }
+    .notion-preview-body a { color: var(--accent); text-decoration: underline; }
 
-    /* ELEMENTOS INTERNOS DO NOTION (TEXTO BRANCO PARA MAIOR VISIBILIDADE) */
-    .n-toggle {
+    /* TOGGLES EXPANSÍVEIS ESTILO NOTION */
+    .n-toggle-wrap {
+      display: flex;
+      flex-direction: column;
+      border-radius: 6px;
+    }
+    .n-toggle-wrap.has-match > .n-toggle-header {
+      background: rgba(255, 255, 255, 0.045);
+      border-left: 2px solid rgba(90, 167, 255, 0.55);
+    }
+
+    .n-toggle-header {
       display: flex;
       align-items: flex-start;
       gap: 10px;
       padding: 7px 10px;
       border-radius: 6px;
       color: #ffffff;
-      text-decoration: none;
       font-size: 14.5px;
       line-height: 1.45;
+      cursor: pointer;
+      user-select: text;
       transition: background 0.15s;
     }
-    .n-toggle:hover { background: rgba(255, 255, 255, 0.08); }
+    .n-toggle-header:hover { background: rgba(255, 255, 255, 0.08); }
+
     .n-toggle-icon {
       color: #d4d4d4;
       font-size: 10px;
       margin-top: 5px;
       flex-shrink: 0;
+      transition: transform 0.15s ease;
+      display: inline-block;
     }
-    .n-toggle.has-match {
-      background: rgba(255, 255, 255, 0.045);
-      border-left: 2px solid rgba(90, 167, 255, 0.55);
+    .n-toggle-wrap.open > .n-toggle-header .n-toggle-icon {
+      transform: rotate(90deg);
+    }
+
+    .n-toggle-label { flex: 1; word-break: break-word; }
+
+    .n-toggle-ext {
+      color: var(--muted);
+      text-decoration: none !important;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.15s, background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .n-toggle-header:hover .n-toggle-ext { opacity: 1; }
+    .n-toggle-ext:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+
+    .n-toggle-children {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 0 8px 24px;
+      margin-left: 14px;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .n-toggle-wrap.open > .n-toggle-children {
+      display: flex;
     }
 
     .n-heading {
@@ -328,8 +369,23 @@
     .n-text {
       font-size: 14px;
       color: #ffffff;
-      line-height: 1.5;
+      line-height: 1.55;
       padding: 2px 4px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .n-code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 13px;
+      background: #111111;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: #e6e6e6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 4px 0;
     }
 
     .n-divider {
@@ -344,7 +400,7 @@
       gap: 8px;
       padding: 6px 10px;
       border-radius: 6px;
-      color: #ffffff;
+      color: #ffffff !important;
       text-decoration: underline;
       text-decoration-color: rgba(255, 255, 255, 0.4);
       font-weight: 600;
@@ -353,7 +409,32 @@
     }
     .n-child-page:hover { background: rgba(255, 255, 255, 0.08); }
 
-    /* HIGHLIGHTS MAIS SUTIS E TRANSLÚCIDOS */
+    /* IMAGENS SOB DEMANDA DENTRO DOS TOGGLES */
+    .img-container {
+      display: block;
+      margin: 8px 0;
+    }
+    .img-container img {
+      max-width: 340px;
+      max-height: 200px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .img-container img:hover { transform: scale(1.02); border-color: var(--accent); }
+    .img-fallback-msg { display: none; font-size: 12px; color: #ffc107; background: rgba(255, 193, 7, 0.1); border: 1px dashed rgba(255, 193, 7, 0.4); padding: 6px 10px; border-radius: 6px; width: fit-content; }
+    .img-container.img-failed img { display: none; }
+    .img-container.img-failed .img-fallback-msg { display: block; }
+
+    .img-modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 300; cursor: pointer; }
+    .img-modal-content { max-width: 92vw; max-height: 92vh; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border: 1px solid var(--border); }
+
+    /* HIGHLIGHTS SUTIS */
     mark {
       background: rgba(90, 167, 255, 0.22);
       color: #ffffff;
@@ -449,6 +530,10 @@
   </div>
 </div>
 
+<div class="img-modal-backdrop" id="imgModal" onclick="fecharModalImagem()">
+  <img class="img-modal-content" id="imgModalSrc" src="" alt="Imagem Ampliada" />
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="./docs.js"></script>
@@ -484,7 +569,6 @@
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  // Aponta diretamente para o domínio público do Notion Site, eliminando a tela de redirecionamento externo
   function getNotionDirectUrl(doc, blockId = '') {
     if (!doc) return '#';
     const anchor = blockId ? `#${blockId.replaceAll('-', '')}` : '';
@@ -497,6 +581,41 @@
       return `${NOTION_SITE_DOMAIN}/${cleanPageId}${anchor}`;
     }
     return '#';
+  }
+
+  function loadImagesIn(container) {
+    if (!container) return;
+    container.querySelectorAll('img[data-src]').forEach(img => {
+      const parentClosed = img.closest('.n-toggle-wrap:not(.open)');
+      if (!parentClosed) {
+        img.src = img.getAttribute('data-src');
+        img.removeAttribute('data-src');
+      }
+    });
+  }
+
+  window.toggleNode = function(headerEl) {
+    const wrap = headerEl.closest('.n-toggle-wrap');
+    if (!wrap) return;
+    const isOpening = !wrap.classList.contains('open');
+    wrap.classList.toggle('open', isOpening);
+    if (isOpening) {
+      loadImagesIn(wrap);
+    }
+  };
+
+  function ampliarImagem(url) {
+    const modal = document.getElementById('imgModal');
+    const modalImg = document.getElementById('imgModalSrc');
+    if (modal && modalImg && url) {
+      modalImg.src = url;
+      modal.style.display = 'flex';
+    }
+  }
+
+  function fecharModalImagem() {
+    const modal = document.getElementById('imgModal');
+    if (modal) modal.style.display = 'none';
   }
 
   if (autenticar()) {
@@ -522,6 +641,12 @@
       "que", "ha", "este", "esta"
     ]);
 
+    // Conectivos curtos ignorados na auto-abertura de toggles e nos destaques parciais em azul
+    const AUTO_OPEN_FILLERS = new Set([
+      "the", "is", "of", "on", "to", "in", "for", "and", "or", "at", "by", "an",
+      "be", "as", "not", "are", "was", "from", "with", "this", "that", "it"
+    ]);
+
     function cleanText(s) {
       if (!s) return '';
       return s
@@ -541,6 +666,50 @@
     function getKeywords(text) {
       const clean = cleanText(text);
       return clean.split(' ').filter(w => w.length >= 2 && !STOP_WORDS.has(w));
+    }
+
+    // Avalia se um trecho de texto tem relevância suficiente para destacar/auto-abrir um toggle
+    function isStrongMatch(text, rawQuery) {
+      if (!text || !rawQuery) return false;
+      const cleanT = cleanText(text);
+      const cleanQ = cleanText(rawQuery);
+      if (!cleanT || !cleanQ) return false;
+
+      // 1. Frase exata sempre abre
+      if (cleanT.includes(cleanQ)) return true;
+
+      const queryWords = getKeywords(rawQuery);
+      if (queryWords.length === 0) return false;
+
+      // 2. Busca de 1 única palavra
+      if (queryWords.length === 1) {
+        return cleanT.includes(queryWords[0]);
+      }
+
+      // 3. Busca de 2+ palavras: exige 2+ palavras relevantes (ignorando "the", "for", etc.)
+      const strongWords = [...new Set(queryWords.filter(w => !AUTO_OPEN_FILLERS.has(w)))];
+      const targetWords = strongWords.length > 0 ? strongWords : [...new Set(queryWords)];
+
+      let matchedCount = 0;
+      for (const w of targetWords) {
+        if (cleanT.includes(w)) matchedCount++;
+      }
+
+      if (targetWords.length === 1) {
+        return matchedCount === 1;
+      }
+      return matchedCount >= 2;
+    }
+
+    // Concatena todo o texto de uma lista de nós filhos para avaliar relevância do toggle inteiro
+    function collectTextFromNodes(nodes) {
+      if (!Array.isArray(nodes)) return '';
+      let acc = '';
+      for (const n of nodes) {
+        if (n.text) acc += ' ' + n.text;
+        if (Array.isArray(n.children)) acc += ' ' + collectTextFromNodes(n.children);
+      }
+      return acc;
     }
 
     const docsById = new Map();
@@ -650,8 +819,20 @@
       return new RegExp('(^|[^a-zA-Z0-9\\u00C0-\\u00FF_])(' + pattern.replace(/ /g, '[\\s\\-]+') + ')(?=[^a-zA-Z0-9\\u00C0-\\u00FF_]|$)', 'gi');
     }
 
-    function highlightText(plainText, rawQuery) {
-      if (!plainText || !rawQuery) return escapeHtml(plainText);
+    function formatAndHighlight(rawText, rawQuery) {
+      if (!rawText) return '';
+      let html = escapeHtml(rawText);
+
+      html = html.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener" onclick="event.stopPropagation()">$1</a>'
+      );
+      html = html.replace(
+        /(?<!href=")(?<!src=")(https?:\/\/[^\s<)]+)/g,
+        '<a href="$1" target="_blank" rel="noopener" onclick="event.stopPropagation()">$1</a>'
+      );
+
+      if (!rawQuery) return html;
 
       const cleanQ = cleanText(rawQuery);
       const queryWords = getKeywords(rawQuery);
@@ -660,31 +841,140 @@
       const exactCleaned = rawQuery.trim().replace(/^["']|["']$/g, '').trim();
       if (exactCleaned.length >= 3) highlightList.push({ word: exactCleaned, primary: true });
       if (cleanQ.length >= 3 && cleanQ !== exactCleaned) highlightList.push({ word: cleanQ, primary: true });
-      queryWords.forEach(w => { if (w.length >= 2) highlightList.push({ word: w, primary: false }); });
+      queryWords.forEach(w => { if (w.length >= 2 && !AUTO_OPEN_FILLERS.has(w)) { highlightList.push({ word: w, primary: false }); } });
 
       highlightList = highlightList.filter((v, i, a) => a.findIndex(t => t.word === v.word) === i);
       highlightList.sort((a, b) => b.word.length - a.word.length);
 
-      let safeText = escapeHtml(plainText);
       const tokens = [];
-
       for (const item of highlightList) {
         try {
           const reg = buildAccentRegex(item.word);
           const cls = item.primary ? ' class="primary-match"' : '';
-          safeText = safeText.replace(reg, (m, p1, p2) => {
-            const token = `__TKN${tokens.length}__`;
-            tokens.push(`<mark${cls}>${p2}</mark>`);
-            return p1 + token;
+          html = html.replace(/(<[^>]+>)|([^<]+)/g, (match, tag, text) => {
+            if (tag) return tag;
+            return text.replace(reg, (m, p1, p2) => {
+              const token = `__TKN${tokens.length}__`;
+              tokens.push(`<mark${cls}>${p2}</mark>`);
+              return p1 + token;
+            });
           });
         } catch (e) {}
       }
 
       for (let i = tokens.length - 1; i >= 0; i--) {
-        safeText = safeText.replace(new RegExp(`__TKN${i}__`, 'g'), tokens[i]);
+        html = html.replace(new RegExp(`__TKN${i}__`, 'g'), tokens[i]);
       }
 
-      return safeText;
+      return html;
+    }
+
+    function countStrongMatchesInTree(nodes, rawQuery) {
+      if (!Array.isArray(nodes) || !rawQuery) return 0;
+      let total = 0;
+      for (const node of nodes) {
+        if (node.text && isStrongMatch(node.text, rawQuery)) {
+          total++;
+        }
+        if (Array.isArray(node.children)) {
+          total += countStrongMatchesInTree(node.children, rawQuery);
+        }
+      }
+      return total;
+    }
+
+    function renderOutlineNodes(nodes, doc, rawQuery) {
+      if (!Array.isArray(nodes) || nodes.length === 0) {
+        return { html: '', hasStrongMatch: false };
+      }
+
+      let combinedHtml = '';
+      let anyStrongMatch = false;
+      const baseUrl = getNotionDirectUrl(doc);
+
+      for (const item of nodes) {
+        if (item.type === 'divider') {
+          combinedHtml += `<div class="n-divider"></div>`;
+          continue;
+        }
+
+        if (item.type === 'image' && item.src) {
+          const safeSrc = escapeHtml(item.src);
+          combinedHtml += `
+            <div class="img-container">
+              <img data-src="${safeSrc}" alt="Imagem da Documentação" onerror="this.onerror=null; this.parentElement.classList.add('img-failed');" onclick="ampliarImagem('${safeSrc}')" title="Clique para ampliar" />
+              <div class="img-fallback-msg">⚠️ Imagem pendente</div>
+            </div>
+          `;
+          continue;
+        }
+
+        const highlighted = formatAndHighlight(item.text || '', rawQuery);
+        const selfStrong = isStrongMatch(item.text || '', rawQuery);
+
+        if (item.type === 'child_page') {
+          const childDoc = docsById.get((item.id || '').replaceAll('-', ''));
+          const childUrl = childDoc ? getNotionDirectUrl(childDoc) : baseUrl;
+          combinedHtml += `<a href="${childUrl}" target="_blank" rel="noopener" class="n-child-page">📄 ${highlighted}</a>`;
+          if (selfStrong) anyStrongMatch = true;
+          continue;
+        }
+
+        if (item.type === 'toggle') {
+          const childRes = renderOutlineNodes(item.children || [], doc, rawQuery);
+          // Também checa se o conjunto de filhos contém 2+ palavras relevantes juntas
+          const childrenAllText = collectTextFromNodes(item.children || []);
+          const childrenStrong = childRes.hasStrongMatch || isStrongMatch(childrenAllText, rawQuery);
+          const toggleStrong = selfStrong || childrenStrong;
+
+          if (toggleStrong) anyStrongMatch = true;
+
+          // Só auto-abre se houver correspondência relevante DENTRO do toggle
+          const isOpen = childrenStrong;
+          const toggleUrl = getNotionDirectUrl(doc, item.id);
+
+          combinedHtml += `
+            <div class="n-toggle-wrap ${isOpen ? 'open' : ''} ${toggleStrong ? 'has-match' : ''}">
+              <div class="n-toggle-header" onclick="toggleNode(this)">
+                <span class="n-toggle-icon">▶</span>
+                <span class="n-toggle-label">${highlighted}</span>
+                <a href="${toggleUrl}" target="_blank" rel="noopener" class="n-toggle-ext" onclick="event.stopPropagation()" title="Abrir este tópico no Notion">↗</a>
+              </div>
+              <div class="n-toggle-children">
+                ${childRes.html || '<div class="n-text" style="color: var(--muted); font-size: 13px;">(Sem conteúdo adicional)</div>'}
+              </div>
+            </div>
+          `;
+          continue;
+        }
+
+        if (item.type === 'heading') {
+          combinedHtml += `<div class="n-heading">${highlighted}</div>`;
+          if (selfStrong) anyStrongMatch = true;
+          if (Array.isArray(item.children) && item.children.length > 0) {
+            const childRes = renderOutlineNodes(item.children, doc, rawQuery);
+            combinedHtml += childRes.html;
+            if (childRes.hasStrongMatch) anyStrongMatch = true;
+          }
+          continue;
+        }
+
+        if (item.type === 'code') {
+          combinedHtml += `<div class="n-code">${highlighted}</div>`;
+          if (selfStrong) anyStrongMatch = true;
+          continue;
+        }
+
+        combinedHtml += `<div class="n-text">${highlighted}</div>`;
+        if (selfStrong) anyStrongMatch = true;
+        if (Array.isArray(item.children) && item.children.length > 0) {
+          const childRes = renderOutlineNodes(item.children, doc, rawQuery);
+          combinedHtml += `<div style="padding-left: 18px;">${childRes.html}</div>`;
+          if (childRes.hasStrongMatch) anyStrongMatch = true;
+        }
+      }
+
+      return { html: combinedHtml, hasStrongMatch: anyStrongMatch };
     }
 
     let currentResults = [];
@@ -704,40 +994,10 @@
       const outline = Array.isArray(doc.outline) ? doc.outline : [];
 
       let bodyHtml = '';
-
       if (outline.length === 0) {
         bodyHtml = `<div class="n-text">⚠️ Estrutura de preview ainda não gerada para esta página. Execute <b>node fetch-notion.mjs</b> para atualizar o índice.</div>`;
       } else {
-        bodyHtml = outline.map(item => {
-          if (item.type === 'divider') {
-            return `<div class="n-divider"></div>`;
-          }
-
-          const highlighted = highlightText(item.text, currentQuery);
-          const hasMatch = highlighted.includes('<mark');
-
-          if (item.type === 'child_page') {
-            const childDoc = docsById.get((item.id || '').replaceAll('-', ''));
-            const childUrl = childDoc ? getNotionDirectUrl(childDoc) : baseUrl;
-            return `<a href="${childUrl}" target="_blank" rel="noopener" class="n-child-page">📄 ${highlighted}</a>`;
-          }
-
-          if (item.type === 'toggle') {
-            const toggleUrl = getNotionDirectUrl(doc, item.id);
-            return `
-              <a href="${toggleUrl}" target="_blank" rel="noopener" class="n-toggle ${hasMatch ? 'has-match' : ''}" title="Abrir este tópico no Notion">
-                <span class="n-toggle-icon">▶</span>
-                <span>${highlighted}</span>
-              </a>
-            `;
-          }
-
-          if (item.type === 'heading') {
-            return `<div class="n-heading">${highlighted}</div>`;
-          }
-
-          return `<div class="n-text">${highlighted}</div>`;
-        }).join('');
+        bodyHtml = renderOutlineNodes(outline, doc, currentQuery).html;
       }
 
       previewEl.innerHTML = `
@@ -753,19 +1013,20 @@
         </div>
       `;
 
+      const bodyEl = document.getElementById('notionPreviewBody');
+      loadImagesIn(bodyEl);
+
       setTimeout(() => {
-        const box = document.getElementById('notionPreviewBody');
-        if (!box) return;
-        let targetMark = box.querySelector('mark.primary-match');
+        if (!bodyEl) return;
+        let targetMark = bodyEl.querySelector('mark.primary-match');
         if (!targetMark) {
-          const marks = Array.from(box.querySelectorAll('mark'));
+          const marks = Array.from(bodyEl.querySelectorAll('mark'));
           if (marks.length > 0) {
             targetMark = marks.sort((a, b) => b.textContent.length - a.textContent.length)[0];
           }
         }
         if (targetMark) {
-          const row = targetMark.closest('.n-toggle, .n-heading, .n-text, .n-child-page') || targetMark;
-          box.scrollTop = row.offsetTop - 60;
+          bodyEl.scrollTop = targetMark.offsetTop - 60;
         }
       }, 350);
     }
@@ -848,9 +1109,7 @@
       const listHtml = currentResults.map((d, idx) => {
         const parentPath = getParentPathOnly(d);
         const directUrl = getNotionDirectUrl(d);
-        const outlineMatches = Array.isArray(d.outline)
-          ? d.outline.filter(o => o.text && highlightText(o.text, rawQuery).includes('<mark')).length
-          : 0;
+        const totalMatches = countStrongMatchesInTree(d.outline, rawQuery);
 
         return `
           <a href="${directUrl}" target="_blank" rel="noopener"
@@ -859,7 +1118,7 @@
             <div class="result-path">${escapeHtml(parentPath)}</div>
             <div class="result-title-row">
               <div class="result-title">${escapeHtml(d.title)}</div>
-              ${outlineMatches > 0 ? `<span class="result-badge">${outlineMatches} tópico(s)</span>` : ''}
+              ${totalMatches > 0 ? `<span class="result-badge">${totalMatches} ocorrência(s)</span>` : ''}
             </div>
           </a>
         `;
@@ -871,7 +1130,7 @@
         <div class="notion-preview" id="notionPreview"></div>
       `;
 
-      count.textContent = `${allResults.length} resultado(s) encontrado(s)${allResults.length > 30 ? ' (Exibindo os 30 mais relevantes)' : ''} — Passe o mouse para pré-visualizar ou clique para abrir no Notion.`;
+      count.textContent = `${allResults.length} resultado(s) encontrado(s)${allResults.length > 30 ? ' (Exibindo os 30 mais relevantes)' : ''} — Passe o mouse para pré-visualizar ou clique nos toggles para expandir.`;
 
       renderNotionPreview(0);
     }
@@ -931,8 +1190,22 @@
     btnClearSearch.addEventListener('click', function(e) {
       e.preventDefault();
       e.stopPropagation();
+      
       q.value = '';
-      render();
+      currentQuery = '';
+      btnClearSearch.style.display = 'none';
+
+      // Remove os destaques (<mark> e bordas) mantendo a documentação aberta na tela
+      const grid = document.getElementById('gridWrapper');
+      grid.querySelectorAll('mark').forEach(mark => {
+        const parent = mark.parentNode;
+        parent.replaceChild(document.createTextNode(mark.textContent), mark);
+        parent.normalize();
+      });
+      grid.querySelectorAll('.n-toggle-wrap.has-match').forEach(el => {
+        el.classList.remove('has-match');
+      });
+
       q.focus();
     });
 

@@ -107,7 +107,7 @@ function extractIdsFromRichText(richTextArray) {
   return ids;
 }
 
-async function getBlockContent(blockId, depth = 0) {
+async function getBlockContent(blockId) {
   let text = "";
   const subPageIds = [];
   const outline = [];
@@ -123,7 +123,7 @@ async function getBlockContent(blockId, depth = 0) {
       for (const block of data.results) {
         if (block.type === "child_page") {
           subPageIds.push(block.id);
-          if (depth === 0 && block.child_page && block.child_page.title) {
+          if (block.child_page && block.child_page.title) {
             outline.push({
               type: "child_page",
               text: block.child_page.title.trim(),
@@ -140,7 +140,7 @@ async function getBlockContent(blockId, depth = 0) {
         }
 
         if (block.type === "divider") {
-          if (depth === 0) outline.push({ type: "divider" });
+          outline.push({ type: "divider" });
           continue;
         }
 
@@ -150,6 +150,10 @@ async function getBlockContent(blockId, depth = 0) {
             const imageName = `img_${block.id.replaceAll("-", "")}.png`;
             const localPath = await downloadImage(imgUrl, imageName);
             text += `\n![Imagem](${localPath})\n`;
+            outline.push({
+              type: "image",
+              src: localPath
+            });
           }
           continue;
         }
@@ -157,13 +161,21 @@ async function getBlockContent(blockId, depth = 0) {
         const btype = block.type;
 
         if (btype === "table_row" && block.table_row && block.table_row.cells) {
+          const rowCells = [];
           for (const cell of block.table_row.cells) {
-            text += " " + cell.map(t => t.plain_text).join("");
+            const cellText = cell.map(t => t.plain_text).join("").trim();
+            rowCells.push(cellText);
+            text += " " + cellText;
             subPageIds.push(...extractIdsFromRichText(cell));
           }
+          const rowStr = rowCells.filter(Boolean).join(" | ");
+          if (rowStr) {
+            outline.push({ type: "text", text: rowStr, id: block.id });
+          }
+          continue;
         }
 
-        let plainTextForOutline = "";
+        let formattedForOutline = "";
 
         if (block[btype]) {
           if (block[btype].rich_text && Array.isArray(block[btype].rich_text)) {
@@ -174,35 +186,42 @@ async function getBlockContent(blockId, depth = 0) {
               return t.plain_text;
             }).join("");
 
-            plainTextForOutline = block[btype].rich_text.map(t => t.plain_text).join("").trim();
+            formattedForOutline = blockContent.trim();
             text += "\n" + blockContent;
             subPageIds.push(...extractIdsFromRichText(block[btype].rich_text));
           }
 
           if (block[btype].title && Array.isArray(block[btype].title)) {
             const titleText = block[btype].title.map(t => t.plain_text).join("").trim();
-            plainTextForOutline = plainTextForOutline || titleText;
+            formattedForOutline = formattedForOutline || titleText;
             text += "\n" + titleText;
             subPageIds.push(...extractIdsFromRichText(block[btype].title));
           }
         }
 
-        if (depth === 0 && plainTextForOutline) {
+        let childrenOutline = [];
+        if (block.has_children) {
+          const inner = await getBlockContent(block.id);
+          text += "\n" + inner.text;
+          subPageIds.push(...inner.subPageIds);
+          childrenOutline = inner.outline;
+        }
+
+        if (formattedForOutline || childrenOutline.length > 0) {
           let outlineType = "text";
           if (btype === "toggle") outlineType = "toggle";
           else if (btype.startsWith("heading_")) outlineType = "heading";
+          else if (btype === "code") outlineType = "code";
 
-          outline.push({
+          const node = {
             type: outlineType,
-            text: plainTextForOutline,
+            text: formattedForOutline,
             id: block.id
-          });
-        }
-
-        if (block.has_children) {
-          const inner = await getBlockContent(block.id, depth + 1);
-          text += "\n" + inner.text;
-          subPageIds.push(...inner.subPageIds);
+          };
+          if (childrenOutline.length > 0) {
+            node.children = childrenOutline;
+          }
+          outline.push(node);
         }
       }
 
@@ -241,7 +260,7 @@ async function scanPageRecursively(pageId, parentPath = []) {
     const pathString = currentPath.join(" > ");
     console.log(`Indexando: ${pathString}`);
 
-    const { text, subPageIds, outline } = await getBlockContent(pageId, 0);
+    const { text, subPageIds, outline } = await getBlockContent(pageId);
 
     docs.push({
       id: page.id,
@@ -264,7 +283,7 @@ async function scanPageRecursively(pageId, parentPath = []) {
 }
 
 async function main() {
-  console.log("Iniciando varredura e extração de estrutura (Pode demorar alguns minutos)...");
+  console.log("Iniciando varredura e extração de estrutura completa (Pode demorar alguns minutos)...");
   const docs = await scanPageRecursively(PAGE_ID);
 
   const payload = {
