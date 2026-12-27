@@ -1108,19 +1108,17 @@
 
       const listHtml = currentResults.map((d, idx) => {
         const parentPath = getParentPathOnly(d);
-        const directUrl = getNotionDirectUrl(d);
         const totalMatches = countStrongMatchesInTree(d.outline, rawQuery);
 
         return `
-          <a href="${directUrl}" target="_blank" rel="noopener"
-             class="result-item ${idx === 0 ? 'active' : ''}"
-             onmouseenter="selectPreview(${idx})">
+          <div class="result-item ${idx === 0 ? 'active' : ''}"
+               onclick="selectPreview(${idx})">
             <div class="result-path">${escapeHtml(parentPath)}</div>
             <div class="result-title-row">
               <div class="result-title">${escapeHtml(d.title)}</div>
               ${totalMatches > 0 ? `<span class="result-badge">${totalMatches} ocorrência(s)</span>` : ''}
             </div>
-          </a>
+          </div>
         `;
       }).join('');
 
@@ -1130,7 +1128,7 @@
         <div class="notion-preview" id="notionPreview"></div>
       `;
 
-      count.textContent = `${allResults.length} resultado(s) encontrado(s)${allResults.length > 30 ? ' (Exibindo os 30 mais relevantes)' : ''} — Passe o mouse para pré-visualizar ou clique nos toggles para expandir.`;
+      count.textContent = `${allResults.length} resultado(s) encontrado(s)${allResults.length > 30 ? ' (Exibindo os 30 mais relevantes)' : ''} — Clique em um resultado para visualizar ou nos toggles para expandir.`;
 
       renderNotionPreview(0);
     }
