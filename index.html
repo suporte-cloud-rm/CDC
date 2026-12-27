@@ -914,8 +914,11 @@
 
         if (item.type === 'child_page') {
           const childDoc = docsById.get((item.id || '').replaceAll('-', ''));
-          const childUrl = childDoc ? getNotionDirectUrl(childDoc) : baseUrl;
-          combinedHtml += `<a href="${childUrl}" target="_blank" rel="noopener" class="n-child-page">📄 ${highlighted}</a>`;
+          if (childDoc) {
+            combinedHtml += `<a href="#" onclick="event.preventDefault(); openDocInCDC('${childDoc.id}')" class="n-child-page">📄 ${highlighted}</a>`;
+          } else {
+            combinedHtml += `<a href="${baseUrl}" target="_blank" rel="noopener" class="n-child-page">📄 ${highlighted}</a>`;
+          }
           if (selfStrong) anyStrongMatch = true;
           continue;
         }
@@ -1032,6 +1035,64 @@
     }
 
     window.selectPreview = renderNotionPreview;
+	
+	window.voltarAoIndice = function() {
+      q.value = '';
+      currentQuery = '';
+      render();
+    };
+
+    window.openDocInCDC = function(docId) {
+      const cleanId = (docId || '').replaceAll('-', '');
+      const targetDoc = docsById.get(cleanId);
+      if (!targetDoc) return;
+
+      currentQuery = '';
+      q.value = '';
+      btnClearSearch.style.display = 'none';
+
+      const parentPath = getParentPathOnly(targetDoc);
+      const filhos = searchDocs.filter(d => getParentPathOnly(d).endsWith(targetDoc.title));
+
+      let navList = [];
+      if (filhos.length > 0) {
+        navList = [targetDoc, ...filhos];
+      } else {
+        const parentName = parentPath.split(' > ').pop();
+        const parentDoc = searchDocs.find(d => d.title === parentName);
+        const irmas = searchDocs.filter(d => getParentPathOnly(d) === parentPath);
+        navList = parentDoc ? [parentDoc, ...irmas] : [targetDoc];
+      }
+
+      currentResults = navList.filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
+      const selectedIdx = Math.max(0, currentResults.findIndex(d => d.id === targetDoc.id));
+
+      const listHtml = `
+        <button class="btn-action" onclick="voltarAoIndice()" style="width: 100%; justify-content: center; margin-bottom: 4px;">
+          ← Voltar ao Índice
+        </button>
+      ` + currentResults.map((d, idx) => {
+        const pPath = getParentPathOnly(d);
+        return `
+          <div class="result-item ${idx === selectedIdx ? 'active' : ''}"
+               onclick="selectPreview(${idx})">
+            <div class="result-path">${escapeHtml(pPath)}</div>
+            <div class="result-title-row">
+              <div class="result-title">${escapeHtml(d.title)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      gridWrapper.className = 'split-layout';
+      gridWrapper.innerHTML = `
+        <div class="results-list">${listHtml}</div>
+        <div class="notion-preview" id="notionPreview"></div>
+      `;
+
+      count.textContent = `Visualizando: ${targetDoc.path || targetDoc.title}`;
+      renderNotionPreview(selectedIdx);
+    };
 
     function render() {
       const rawQuery = q.value.trim();
@@ -1055,14 +1116,14 @@
             let filhosHtml = '';
             if (filhos.length > 0) {
               filhosHtml = `<div class="thumb-sub-list">` +
-                filhos.map(f => `<a href="${getNotionDirectUrl(f)}" target="_blank" rel="noopener" class="sub-item" onclick="event.stopPropagation()">📄 ${f.title}</a>`).join('')
+                filhos.map(f => `<div class="sub-item" onclick="event.stopPropagation(); openDocInCDC('${f.id}')">📄 ${escapeHtml(f.title)}</div>`).join('')
                 + `</div>`;
             }
 
             const htmlMenu = `
-              <div class="card-thumb" onclick="if(event.target.tagName !== 'A') window.open('${parentUrl}', '_blank')" title="${parentDoc.title}">
-                <div class="thumb-path">${getParentPathOnly(parentDoc)}</div>
-                <div class="thumb-title">${titulo}</div>
+              <div class="card-thumb" onclick="openDocInCDC('${parentDoc.id}')" title="${escapeHtml(parentDoc.title)}">
+                <div class="thumb-path">${escapeHtml(getParentPathOnly(parentDoc))}</div>
+                <div class="thumb-title">${escapeHtml(titulo)}</div>
                 ${filhosHtml}
               </div>
             `;
